@@ -1,0 +1,37 @@
+{
+  "datasetName": "twiggy_genie_v1",
+  "datasetDir": "./twiggy_genie_v1",
+  "mappingFile": "../dataset_mapping.json",
+  "canonicalFiles": {
+    "restaurants": "restaurants.json",
+    "dishes": "dishes.json",
+    "intents": "intents.json"
+  },
+  "currency": "INR",
+  "minorUnitFactor": 100,
+  "preserveIds": true,
+  "deduplicateDishes": false,
+  "expectedCounts": {
+    "restaurants": 120,
+    "dishes": 3000,
+    "intents": 40,
+    "dishesPerRestaurant": 25,
+    "closedRestaurants": 9,
+    "suspiciousRestaurantDescriptions": 8
+  },
+  "knownAllergenTaxonomy": [
+    "dairy",
+    "egg",
+    "gluten",
+    "peanut",
+    "shellfish",
+    "soy",
+    "tree_nut"
+  ],
+  "platformDefaultsNotFromDataset": {
+    "note": "Values below are NOT in the dataset and must never be attributed to source dataset rows.",
+    "dishDefaultIsAvailable": true,
+    "timezone": "Asia/Kolkata",
+    "highValueConfirmationThresholdMinor": 200000
+  }
+}

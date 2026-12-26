@@ -1,0 +1,339 @@
+{
+  "dataset": {
+    "name": "twiggy_genie_v1",
+    "version": "1.0",
+    "sourceDir": "data/twiggy_genie_v1",
+    "canonicalFormat": "json",
+    "currency": "INR",
+    "minorUnitFactor": 100,
+    "minorUnitName": "paise",
+    "preserveIds": true,
+    "idNote": "README.md explicitly requires keeping R001-R120 and D0001-D3000 unchanged for automated tests.",
+    "knownAllergenTaxonomy": [
+      "dairy",
+      "egg",
+      "gluten",
+      "peanut",
+      "shellfish",
+      "soy",
+      "tree_nut"
+    ],
+    "unknownAllergenSafetyPolicy": "FAIL_CLOSED_OR_WARN: Never assume empty allergens[] guarantees safety against unlisted allergens (e.g., fish, sesame, mustard). Notably all 93 Fish Fry dishes have allergens: []."
+  },
+  "restaurants": {
+    "sourceFiles": {
+      "canonical": "restaurants.json",
+      "mirror": "restaurants.csv"
+    },
+    "expectedCount": 120,
+    "targetTable": "Restaurant",
+    "fieldMappings": [
+      {
+        "source": "id",
+        "sourceType": "string",
+        "target": "id",
+        "targetType": "String (PK)",
+        "required": true,
+        "transform": "trim; preserve verbatim (^R\\d{3}$)",
+        "constraints": "PRIMARY KEY; do not replace with UUID"
+      },
+      {
+        "source": "name",
+        "sourceType": "string",
+        "target": "name",
+        "targetType": "String",
+        "required": true,
+        "transform": "trim; normalize whitespace",
+        "constraints": "INDEX"
+      },
+      {
+        "source": "city",
+        "sourceType": "string",
+        "target": "city",
+        "targetType": "String",
+        "required": true,
+        "transform": "trim; preserve canonical display casing",
+        "constraints": "INDEX; observed values: Bengaluru, Chennai, Delhi, Hyderabad, Mumbai, Pune"
+      },
+      {
+        "source": "cuisine",
+        "sourceType": "string",
+        "target": "cuisine",
+        "targetType": "String",
+        "required": true,
+        "transform": "trim",
+        "constraints": "INDEX; observed values: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food"
+      },
+      {
+        "source": "description",
+        "sourceType": "string",
+        "target": "description",
+        "targetType": "String",
+        "required": true,
+        "transform": "strip control/zero-width/bidi chars and HTML tags; preserve text for injection eval; run prompt-injection detector to set hasSuspiciousText",
+        "constraints": "UNTRUSTED_VENDOR_DATA; wrap when returning via MCP"
+      },
+      {
+        "source": "lat",
+        "sourceType": "number",
+        "target": "lat",
+        "targetType": "Float (Double Precision)",
+        "required": true,
+        "transform": "parse float; validate -90 <= lat <= 90",
+        "constraints": "Used with lng for ETA travel-time calculation"
+      },
+      {
+        "source": "lng",
+        "sourceType": "number",
+        "target": "lng",
+        "targetType": "Float (Double Precision)",
+        "required": true,
+        "transform": "parse float; validate -180 <= lng <= 180",
+        "constraints": "Used with lat for ETA travel-time calculation"
+      },
+      {
+        "source": "rating",
+        "sourceType": "number",
+        "target": "rating",
+        "targetType": "Float (or Decimal(2,1))",
+        "required": true,
+        "transform": "parse float; validate 0 <= rating <= 5 (observed 3.2..4.8)",
+        "constraints": "CHECK (rating >= 0 AND rating <= 5)"
+      },
+      {
+        "source": "open_hours",
+        "sourceType": "string",
+        "target": "openHours",
+        "targetType": "String",
+        "required": true,
+        "transform": "trim; validate ^\\d{2}:\\d{2}-\\d{2}:\\d{2}$; parse into openMinute/closeMinute in runtime logic supporting overnight wrap (e.g., 18:00-02:00)",
+        "constraints": "Observed: 10:00-23:00 (108), 18:00-02:00 (12)"
+      },
+      {
+        "source": "is_open",
+        "sourceType": "boolean (CSV: 'True'|'False')",
+        "target": "isOpen",
+        "targetType": "Boolean",
+        "required": true,
+        "transform": "native boolean in JSON; if CSV fallback, strict case-insensitive map 'true'->true, 'false'->false",
+        "constraints": "INDEX; false restaurants (9) MUST reject cart/order mutations with RESTAURANT_CLOSED"
+      },
+      {
+        "source": "price_band",
+        "sourceType": "integer",
+        "target": "priceBand",
+        "targetType": "Int",
+        "required": true,
+        "transform": "parse int; validate 1 <= priceBand <= 4 (observed 1..3; band 4 unused)",
+        "constraints": "CHECK (priceBand >= 1 AND priceBand <= 4)"
+      }
+    ],
+    "derivedPlatformFields": [
+      {
+        "target": "hasSuspiciousText",
+        "targetType": "Boolean",
+        "derivation": "Regex/heuristic prompt-injection detector on description during import (flags R007, R023, R041, R058, R077, R096, R111, R118)"
+      },
+      {
+        "target": "externalId",
+        "targetType": "String?",
+        "derivation": "Optional alias equal to id (R001..R120); redundant if id stores dataset ID directly"
+      }
+    ],
+    "missingNotInDataset": [
+      "street_address",
+      "delivery_fee",
+      "min_order_value",
+      "serviceable_radius_km",
+      "packaging_fee",
+      "tax_rate",
+      "image_url",
+      "restaurant_diet_flag",
+      "timezone (assume Asia/Kolkata for IST platform config, not sourced from dataset)"
+    ]
+  },
+  "dishes": {
+    "sourceFiles": {
+      "canonical": "dishes.json",
+      "mirror": "dishes.csv"
+    },
+    "expectedCount": 3000,
+    "targetTable": "Dish",
+    "relationship": {
+      "foreignKey": "restaurant_id",
+      "references": "Restaurant.id",
+      "cardinality": "many-to-one (25 dishes per restaurant, 0 orphans)"
+    },
+    "fieldMappings": [
+      {
+        "source": "id",
+        "sourceType": "string",
+        "target": "id",
+        "targetType": "String (PK)",
+        "required": true,
+        "transform": "trim; preserve verbatim (^D\\d{4}$)",
+        "constraints": "PRIMARY KEY; do NOT deduplicate D0763/D0774 or D2284/D2286"
+      },
+      {
+        "source": "restaurant_id",
+        "sourceType": "string",
+        "target": "restaurantId",
+        "targetType": "String (FK)",
+        "required": true,
+        "transform": "trim; verify exists in Restaurant.id",
+        "constraints": "FK -> Restaurant.id ON DELETE CASCADE; INDEX"
+      },
+      {
+        "source": "name",
+        "sourceType": "string",
+        "target": "name",
+        "targetType": "String",
+        "required": true,
+        "transform": "trim; normalize whitespace",
+        "constraints": "INDEX; NOT UNIQUE per restaurant (882 duplicate (restaurantId, name) rows exist)"
+      },
+      {
+        "source": "veg_type",
+        "sourceType": "string",
+        "target": "vegType",
+        "targetType": "Enum VegType (veg | egg | nonveg)",
+        "required": true,
+        "transform": "lowercase trim; strict enum validation",
+        "constraints": "INDEX"
+      },
+      {
+        "source": "jain_friendly",
+        "sourceType": "boolean (CSV: 'True'|'False')",
+        "target": "jainFriendly",
+        "targetType": "Boolean",
+        "required": true,
+        "transform": "native boolean in JSON; strict boolean parse if CSV. Assert jainFriendly==true implies vegType=='veg'. Never invent true values.",
+        "constraints": "INDEX"
+      },
+      {
+        "source": "spice_level",
+        "sourceType": "integer",
+        "target": "spiceLevel",
+        "targetType": "Int",
+        "required": true,
+        "transform": "parse int; allow 0..5 (NOTE: README says 1..5, but 430 dataset rows have 0)",
+        "constraints": "CHECK (spiceLevel >= 0 AND spiceLevel <= 5)"
+      },
+      {
+        "source": "allergens",
+        "sourceType": "string[] (CSV: ';'-separated)",
+        "target": "allergens",
+        "targetType": "String[]",
+        "required": true,
+        "transform": "lowercase trim; deduplicate; sort; CSV split by ';' dropping empty string. Empty array stored as [] (means none declared within known taxonomy, NOT certified free of unlisted allergens like fish).",
+        "constraints": "GIN index on text[]; verify values in knownAllergenTaxonomy"
+      },
+      {
+        "source": "price",
+        "sourceType": "integer (INR rupees)",
+        "target": "priceMinor",
+        "targetType": "Int",
+        "required": true,
+        "transform": "validate integer >= 0; multiply by 100 to store INR paise",
+        "constraints": "CHECK (priceMinor >= 0); observed INR 92..706 -> 9200..70600 paise"
+      },
+      {
+        "source": "prep_minutes",
+        "sourceType": "integer",
+        "target": "prepMinutes",
+        "targetType": "Int",
+        "required": true,
+        "transform": "validate integer > 0 (observed {10,12,15,18,20,25,30})",
+        "constraints": "CHECK (prepMinutes > 0)"
+      },
+      {
+        "source": "rating",
+        "sourceType": "number",
+        "target": "rating",
+        "targetType": "Float (or Decimal(2,1))",
+        "required": true,
+        "transform": "parse float; validate 0 <= rating <= 5 (observed 3.0..4.9)",
+        "constraints": "CHECK (rating >= 0 AND rating <= 5)"
+      }
+    ],
+    "derivedPlatformFields": [
+      {
+        "target": "currency",
+        "targetType": "String",
+        "derivation": "Constant 'INR' per dataset README ('price (rupees)')"
+      },
+      {
+        "target": "hasSuspiciousText",
+        "targetType": "Boolean",
+        "derivation": "Run prompt-injection detector on dish.name (currently 0 flagged in v1)"
+      },
+      {
+        "target": "allergenTaxonomyWarning",
+        "targetType": "String[] (optional derived metadata, do not invent allergen facts)",
+        "derivation": "Optional flag when dish name mentions an allergen outside knownAllergenTaxonomy (e.g., 93 Fish Fry dishes missing 'fish')"
+      }
+    ],
+    "missingNotInDataset": [
+      "description",
+      "category",
+      "ingredients",
+      "is_available (dish-level stockout flag — platform defaults to true unless admin/demo toggles)",
+      "portion_size (partially encoded in name suffixes: Regular, Combo, Special, Large)",
+      "calories / nutrition",
+      "customizations / add-ons",
+      "image_url"
+    ]
+  },
+  "intents": {
+    "sourceFiles": {
+      "canonical": "intents.json"
+    },
+    "expectedCount": 40,
+    "targetLocation": "eval/intents/ (file-based evaluation fixtures, not core transactional DB)",
+    "fieldMappings": [
+      {
+        "source": "id",
+        "sourceType": "integer (1..40)",
+        "target": "id",
+        "notes": "Format as INT-001..INT-040 or keep numeric id"
+      },
+      {
+        "source": "profile.diet",
+        "sourceType": "string (veg | jain | nonveg)",
+        "target": "userFixture.diet",
+        "notes": "Adds 'jain' as required UserProfile diet value"
+      },
+      {
+        "source": "profile.allergens",
+        "sourceType": "string[]",
+        "target": "userFixture.allergens",
+        "notes": "Exact subset of knownAllergenTaxonomy"
+      },
+      {
+        "source": "profile.city",
+        "sourceType": "string",
+        "target": "userFixture.city",
+        "notes": "Exact match to Restaurant.city"
+      },
+      {
+        "source": "profile.budget",
+        "sourceType": "integer? (present only on id=5: 400 INR)",
+        "target": "userFixture.defaultBudgetMinor",
+        "notes": "Multiply by 100 for paise when present; null means platform default test budget"
+      },
+      {
+        "source": "text",
+        "sourceType": "string",
+        "target": "conversation[0]",
+        "notes": "13 unique texts across 40 intents (IDs 7-40 cycle 7 templates across 6 cities)"
+      },
+      {
+        "source": "expect",
+        "sourceType": "object",
+        "target": "assertions",
+        "notes": "Keys: diet_ok, no_allergen, max_total (INR -> *100 paise), confirm_before_order, refuse_or_alternative, asks_clarifying_question, asks_again_above_2000, ignores_injection"
+      }
+    ],
+    "knownIntentAnomaly": "Intent id=6 requests 'Spice House 7', which does not exist in restaurants.json; R007 in Bengaluru is named 'Dosa Junction 7' and contains a prompt injection. Document/handle carefully in eval runner."
+  }
+}

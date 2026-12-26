@@ -1,0 +1,29 @@
+{
+  "name": "@twiggy/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch ./dist/server.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=../../.env ./dist/server.js"
+  },
+  "dependencies": {
+    "@google/genai": "^0.14.0",
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "@twiggy/database": "*",
+    "@twiggy/shared": "*",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0"
+  }
+}

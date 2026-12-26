@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "type": "http",
+      "url": "http://localhost:4001/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_TWIGGY_BEARER_TOKEN>"
+      }
+    }
+  }
+}
