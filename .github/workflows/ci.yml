@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build, Typecheck & Test
+    runs-on: ubuntu-latest
+
+    env:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: ci-only-non-secret-jwt-signing-key-32-bytes-minimum
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/twiggy_ci?schema=public
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/twiggy_ci?schema=public
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate dataset integrity
+        run: npm run dataset:validate
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Run unit, integration, security & MCP tests (Vitest)
+        run: npm test
+
+      - name: Run standalone external MCP compatibility verifier (15 checks)
+        run: npm run mcp:verify

@@ -43,6 +43,18 @@ export interface AccessTokenRecord {
   revokedAt: Date | null;
 }
 
+export interface AccessTokenSummary {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  tokenHash: string;
+  scopes: string[];
+  lastUsedAt: Date | null;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
 export interface CreateUserWithProfileInput {
   email: string;
   passwordHash: string;
@@ -91,6 +103,8 @@ export interface AuthRepository {
     expiresAt: Date;
   }): Promise<AccessTokenRecord>;
   findAccessTokenByHash(tokenHash: string): Promise<AccessTokenRecord | null>;
+  listAccessTokensByUser?(userId: string): Promise<AccessTokenSummary[]>;
+  revokeAccessTokenById?(tokenId: string, userId: string): Promise<boolean>;
   revokeAccessTokenByHash(tokenHash: string, userId: string): Promise<boolean>;
   revokeAllUserTokens(userId: string): Promise<number>;
   touchAccessToken(tokenId: string): Promise<void>;
@@ -274,6 +288,33 @@ export class PrismaAuthRepository implements AuthRepository {
       expiresAt: row.expiresAt,
       revokedAt: row.revokedAt,
     };
+  }
+
+  async listAccessTokensByUser(userId: string): Promise<AccessTokenSummary[]> {
+    const rows = await this.prisma.accessToken.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      tokenPrefix: row.tokenPrefix,
+      tokenHash: row.tokenHash,
+      scopes: row.scopes,
+      lastUsedAt: row.lastUsedAt,
+      expiresAt: row.expiresAt,
+      revokedAt: row.revokedAt,
+      createdAt: row.createdAt,
+    }));
+  }
+
+  async revokeAccessTokenById(tokenId: string, userId: string): Promise<boolean> {
+    const res = await this.prisma.accessToken.updateMany({
+      where: { id: tokenId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return res.count > 0;
   }
 
   async revokeAccessTokenByHash(tokenHash: string, userId: string): Promise<boolean> {

@@ -26,7 +26,11 @@
     "db:seed": "npm run seed --workspace=@twiggy/database",
     "dataset:validate": "node dataset_validation.ts",
     "dev:api": "npm run dev --workspace=@twiggy/api",
-    "dev:web": "npm run dev --workspace=@twiggy/web"
+    "dev:mcp": "npm run dev --workspace=@twiggy/mcp",
+    "dev:web": "npm run dev --workspace=@twiggy/web",
+    "start:api": "node --env-file-if-exists=.env apps/api/dist/server.js",
+    "start:mcp": "node --env-file-if-exists=.env apps/mcp/dist/server.js",
+    "start:web": "npm run start --workspace=@twiggy/web"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.1",

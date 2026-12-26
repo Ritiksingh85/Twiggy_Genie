@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Check,
   ChevronDown,
+  KeyRound,
   Loader2,
   LogOut,
   MapPin,
@@ -239,7 +240,7 @@ export function Navbar() {
             <div ref={menuRef} style={{ position: "relative" }}>
               <button
                 type="button"
-                className={`nav-pill ${pathname === "/profile" || pathname.startsWith("/orders") || menuOpen ? "active" : ""}`}
+                className={`nav-pill ${pathname === "/profile" || pathname.startsWith("/orders") || pathname.startsWith("/tokens") || menuOpen ? "active" : ""}`}
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
@@ -330,6 +331,22 @@ export function Navbar() {
                   >
                     <Package size={15} />
                     <span>Orders</span>
+                  </Link>
+
+                  <Link
+                    href="/tokens"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="btn btn-ghost btn-sm"
+                    style={{
+                      justifyContent: "flex-start",
+                      width: "100%",
+                      gap: "0.55rem",
+                      fontWeight: 500,
+                    }}
+                  >
+                    <KeyRound size={15} />
+                    <span>API Tokens</span>
                   </Link>
 
                   <div style={{ height: 1, background: "var(--border, #e5e7eb)", margin: "0.2rem 0" }} />

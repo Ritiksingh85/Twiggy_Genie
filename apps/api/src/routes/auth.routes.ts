@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { z } from "zod";
 import {
   AppError,
   DEFAULT_CURRENCY,
@@ -23,6 +24,15 @@ export interface AuthRouterDeps {
   rateLimitPerMin: number;
   now?: () => number;
 }
+
+const CreateAccessTokenSchema = z
+  .object({
+    name: z.string().trim().min(1, "Token name is required.").max(60),
+    ttlHours: z.number().int().min(1).max(24 * 90).default(24),
+  })
+  .strict();
+
+const TokenIdParamSchema = z.string().uuid();
 
 export function createAuthRouter(deps: AuthRouterDeps): Router {
   const router = Router();
@@ -216,6 +226,159 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
           resourceType: "ACCESS_TOKEN",
           outcome: "ALLOWED",
         });
+        res.status(204).send();
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // GET /api/auth/tokens — list current user's bearer tokens (never returns hashes or raw secrets)
+  router.get(
+    "/tokens",
+    requireAuth,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.authRepo.listAccessTokensByUser) {
+          throw new AppError(
+            ERROR_CODES.INTERNAL_ERROR,
+            501,
+            "Token listing is not supported by this repository.",
+          );
+        }
+        const nowMs = deps.now ? deps.now() : Date.now();
+        const rows = await deps.authRepo.listAccessTokensByUser(req.auth!.userId);
+        const items = rows.map((row) => {
+          const status = row.revokedAt
+            ? "revoked"
+            : row.expiresAt.getTime() <= nowMs
+              ? "expired"
+              : "active";
+          return {
+            id: row.id,
+            name: row.name,
+            tokenPrefix: row.tokenPrefix,
+            scopes: row.scopes,
+            status,
+            isCurrent: row.tokenHash === req.auth!.tokenHash,
+            lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
+            expiresAt: row.expiresAt.toISOString(),
+            revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
+            createdAt: row.createdAt.toISOString(),
+          };
+        });
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // POST /api/auth/tokens — generate a revocable Personal Access Token for MCP / API clients
+  router.post(
+    "/tokens",
+    requireAuth,
+    authLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = CreateAccessTokenSchema.safeParse(req.body);
+        if (!parsed.success) {
+          throw new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            400,
+            "Invalid token creation request.",
+            parsed.error.flatten().fieldErrors,
+          );
+        }
+
+        const nowMs = deps.now ? deps.now() : Date.now();
+        const ttlSeconds = parsed.data.ttlHours * 3600;
+        const signed = signBearerToken({
+          userId: req.auth!.userId,
+          scopes: DEFAULT_USER_SCOPES,
+          typ: "access",
+          ttlSeconds,
+          secret: deps.jwtSecret,
+          nowMs,
+        });
+
+        const stored = await deps.authRepo.storeAccessToken({
+          userId: req.auth!.userId,
+          name: parsed.data.name,
+          tokenPrefix: signed.tokenPrefix,
+          tokenHash: signed.tokenHash,
+          scopes: DEFAULT_USER_SCOPES,
+          expiresAt: signed.expiresAt,
+        });
+
+        await deps.authRepo.writeAuditLog({
+          correlationId: String(res.locals.correlationId ?? ""),
+          userId: req.auth!.userId,
+          clientType: "WEB",
+          action: "ACCESS_TOKEN_CREATED",
+          resourceType: "ACCESS_TOKEN",
+          resourceId: stored.id,
+          outcome: "ALLOWED",
+          metadata: { name: parsed.data.name, ttlHours: parsed.data.ttlHours },
+        });
+
+        res.status(201).json({
+          id: stored.id,
+          name: parsed.data.name,
+          token: signed.token,
+          tokenType: "Bearer",
+          tokenPrefix: signed.tokenPrefix,
+          scopes: DEFAULT_USER_SCOPES,
+          expiresAt: signed.expiresAt.toISOString(),
+          expiresIn: signed.expiresIn,
+          createdAt: new Date(nowMs).toISOString(),
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // DELETE /api/auth/tokens/:id — revoke a specific bearer token owned by the authenticated user
+  router.delete(
+    "/tokens/:id",
+    requireAuth,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.authRepo.revokeAccessTokenById) {
+          throw new AppError(
+            ERROR_CODES.INTERNAL_ERROR,
+            501,
+            "Token revocation is not supported by this repository.",
+          );
+        }
+        const parsedId = TokenIdParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+          throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, "Invalid token ID.");
+        }
+
+        const revoked = await deps.authRepo.revokeAccessTokenById(
+          parsedId.data,
+          req.auth!.userId,
+        );
+        if (!revoked) {
+          throw new AppError(
+            ERROR_CODES.NOT_FOUND,
+            404,
+            "Token not found or already revoked.",
+          );
+        }
+
+        await deps.authRepo.writeAuditLog({
+          correlationId: String(res.locals.correlationId ?? ""),
+          userId: req.auth!.userId,
+          clientType: "WEB",
+          action: "ACCESS_TOKEN_REVOKED",
+          resourceType: "ACCESS_TOKEN",
+          resourceId: parsedId.data,
+          outcome: "ALLOWED",
+        });
+
         res.status(204).send();
       } catch (err) {
         next(err);

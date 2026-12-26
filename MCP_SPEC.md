@@ -7,7 +7,7 @@ Endpoint: `POST /mcp` (default local: `http://localhost:4001/mcp`)
 Discovery Metadata: `GET /.well-known/oauth-protected-resource`
 Health Check: `GET /health/live`
 
-> **Status:** **Phase 6 Implemented & Tested.** All 8 core MCP tools are live, Zod-validated (both input and output schemas), authenticated, and verified with the official MCP SDK client over Streamable HTTP. Genie conversational orchestration is scheduled for the next phase.
+> **Status:** **Implemented & Verified.** All **9 MCP tools** (the 8 required tools + `list_orders`) are live, Zod-validated (both input and output schemas), authenticated via per-user Bearer token (supporting `/tokens` PATs, login tokens, and `POST /api/eval/token`), and verified with the official MCP SDK client and MCP Inspector CLI over Streamable HTTP.
 
 ---
 
@@ -26,7 +26,7 @@ Health Check: `GET /health/live`
 
 ---
 
-## 2. Implemented MCP Tools (8 Tools)
+## 2. Implemented MCP Tools (9 Tools)
 
 | # | Tool Name | Required Scope | Commerce API Mapping | Untrusted Framing |
 | --- | --- | --- | --- | --- |
@@ -36,8 +36,9 @@ Health Check: `GET /health/live`
 | 4 | `view_cart` | `cart:read` | `GET /api/cart` | No |
 | 5 | `preview_order` | `orders:write` | `POST /api/orders/preview` | No |
 | 6 | `place_order` | `orders:write` | `POST /api/orders` | No |
-| 7 | `track_order` | `orders:read` | `GET /api/orders/:id` | No |
-| 8 | `cancel_order` | `orders:write` | `POST /api/orders/:id/cancel` | No |
+| 7 | `list_orders` | `orders:read` | `GET /api/orders` | No |
+| 8 | `track_order` | `orders:read` | `GET /api/orders/:id` | No |
+| 9 | `cancel_order` | `orders:write` | `POST /api/orders/:id/cancel` | No |
 
 ### Tool Input Highlights
 - **`search_restaurants`**: `{ q?, city?, cuisine?, diet?, jainFriendly?, minPrice?, maxPrice?, maxBudget?, priceBand?, minRating?, excludeAllergens?, openOnly?, maxEtaMinutes?, userLat?, userLng?, sort?, page?, pageSize? }`
@@ -45,7 +46,8 @@ Health Check: `GET /health/live`
 - **`add_to_cart`**: `{ dishId ("D0001".."D3000"), quantity (1..20), notes?, replaceCart? }`
 - **`view_cart`**: `{}`
 - **`preview_order`**: `{ deliveryAddress?, tipMinor?, allowBudgetOverride? }` — returns `confirmationId` (`twg_cfm_...`), `expiresAt`, `ttlSeconds: 300`, `requiresHighValueConfirmation` (`total > ₹2,000`), pricing, budget, and policy checks.
-- **`place_order`**: `{ confirmationId, idempotencyKey? }` — defaults `Idempotency-Key` to `confirmationId` to guard retries.
+- **`place_order`**: `{ confirmationId, confirmHighValue?, idempotencyKey? }` — defaults `Idempotency-Key` to `confirmationId` to guard retries; requires `confirmHighValue: true` above ₹2,000.
+- **`list_orders`**: `{}` — lists the authenticated user's active and past orders (newest first) to resolve exact `orderId` UUIDs.
 - **`track_order`**: `{ orderId (UUID) }` — returns order status, price snapshots, and chronological `events`.
 - **`cancel_order`**: `{ orderId (UUID), reason? }` — cancels only in `PLACED` or `ACCEPTED` states.
 
@@ -104,4 +106,6 @@ curl -X POST http://localhost:4000/api/eval/token \
 ```bash
 npx @modelcontextprotocol/inspector
 ```
-Choose **Streamable HTTP**, set URL to `http://localhost:4001/mcp`, add header `Authorization: Bearer <USER_TOKEN>`, verify `tools/list` returns all 8 tools, and execute `search_restaurants`, `get_menu`, and `view_cart`.
+Choose **Streamable HTTP**, set URL to `http://localhost:4001/mcp`, add header `Authorization: Bearer <USER_TOKEN>`, verify `tools/list` returns all 9 tools, and execute `search_restaurants`, `get_menu`, and `view_cart`.
+
+Or generate a revocable Bearer token directly in the Twiggy Genie web app under **Account → API Tokens** (`/tokens`).

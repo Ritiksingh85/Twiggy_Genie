@@ -122,6 +122,43 @@ export const twiggyApi = {
 
   logout: () => apiFetch<void>("/api/auth/logout", { method: "POST" }),
 
+  listTokens: () =>
+    apiFetch<{
+      items: Array<{
+        id: string;
+        name: string;
+        tokenPrefix: string;
+        scopes: string[];
+        status: "active" | "revoked" | "expired";
+        isCurrent: boolean;
+        lastUsedAt: string | null;
+        expiresAt: string;
+        revokedAt: string | null;
+        createdAt: string;
+      }>;
+    }>("/api/auth/tokens"),
+
+  createToken: (body: { name: string; ttlHours: number }) =>
+    apiFetch<{
+      id: string;
+      name: string;
+      token: string;
+      tokenType: string;
+      tokenPrefix: string;
+      scopes: string[];
+      expiresAt: string;
+      expiresIn: number;
+      createdAt: string;
+    }>("/api/auth/tokens", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  revokeToken: (id: string) =>
+    apiFetch<void>(`/api/auth/tokens/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
   getProfile: () => apiFetch<UserProfile>("/api/profile"),
 
   updateProfile: (body: {
