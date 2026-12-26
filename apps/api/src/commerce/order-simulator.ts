@@ -58,6 +58,51 @@ export class OrderStatusSimulator {
     });
   }
 
+  /**
+   * Serverless-safe lazy progression: advances an active order strictly one step
+   * per `intervalMs` elapsed since its last `updatedAt` timestamp (no background
+   * setInterval required on Vercel / serverless hosts).
+   */
+  async advanceOrderIfDue(order: OrderView, nowInput?: Date): Promise<OrderView> {
+    if (
+      order.status === "DELIVERED" ||
+      order.status === "CANCELLED" ||
+      this.options.intervalMs <= 0
+    ) {
+      return order;
+    }
+
+    const now = nowInput ?? (this.options.now ? this.options.now() : new Date());
+    const lastMs = Date.parse(order.updatedAt);
+    if (!Number.isFinite(lastMs)) return order;
+
+    const stepsDue = Math.floor((now.getTime() - lastMs) / this.options.intervalMs);
+    if (stepsDue <= 0) return order;
+
+    let current = order;
+    const maxSteps = Math.min(stepsDue, 4);
+    for (let i = 0; i < maxSteps; i++) {
+      const next = getNextLifecycleStatus(current.status);
+      if (!next) break;
+      try {
+        const stepTime = new Date(
+          Math.min(now.getTime(), lastMs + (i + 1) * this.options.intervalMs),
+        );
+        current = await this.options.orderRepo.advanceOrderStatus({
+          orderId: current.id,
+          targetStatus: next,
+          actorType: "DEMO_DRIVER",
+          note: `Auto-simulator advanced order to ${next}.`,
+          now: stepTime,
+        });
+      } catch {
+        // Ignore concurrent transition race and return latest view
+        break;
+      }
+    }
+    return current;
+  }
+
   async tick(): Promise<number> {
     if (this.running) return 0;
     this.running = true;

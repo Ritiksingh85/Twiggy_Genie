@@ -8,7 +8,7 @@ import { OrderStatusSimulator } from "./commerce/order-simulator.js";
 import { GenieAgent } from "./genie/genie-agent.js";
 import { GeminiLlmProvider } from "./genie/gemini-provider.js";
 import { McpStreamableToolGateway } from "./genie/mcp-gateway.js";
-import { InMemoryConversationStateManager } from "./genie/state-manager.js";
+import { PrismaConversationStateManager } from "./genie/prisma-state-manager.js";
 
 async function startServer(): Promise<void> {
   const env = loadApiEnv();
@@ -51,9 +51,9 @@ async function startServer(): Promise<void> {
     );
   }
 
-  let genieConfig: { agent: GenieAgent; stateManager: InMemoryConversationStateManager } | undefined;
+  let genieConfig: { agent: GenieAgent; stateManager: PrismaConversationStateManager } | undefined;
   if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0) {
-    const stateManager = new InMemoryConversationStateManager();
+    const stateManager = new PrismaConversationStateManager(prisma);
     const mcpEndpoint = `${env.MCP_BASE_URL.replace(/\/+$/, "")}/mcp`;
     const agent = new GenieAgent({
       llm: new GeminiLlmProvider({

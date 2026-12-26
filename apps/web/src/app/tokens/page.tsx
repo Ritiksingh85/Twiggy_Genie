@@ -34,8 +34,17 @@ const EXPIRY_OPTIONS = [
   { label: "30 days", hours: 720 },
 ] as const;
 
-const DEFAULT_MCP_URL =
-  process.env.NEXT_PUBLIC_MCP_URL?.replace(/\/+$/, "") ?? "http://localhost:4001/mcp";
+function getDefaultMcpUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_MCP_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") {
+      return `${window.location.origin}/mcp`;
+    }
+  }
+  return "http://localhost:4001/mcp";
+}
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "Never";
@@ -48,6 +57,11 @@ function formatDateTime(iso: string | null): string {
 
 export default function TokensPage() {
   const { user, authLoading } = useApp();
+  const [mcpUrl, setMcpUrl] = useState("http://localhost:4001/mcp");
+
+  useEffect(() => {
+    setMcpUrl(getDefaultMcpUrl());
+  }, []);
   const [tokens, setTokens] = useState<TokenItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -159,7 +173,7 @@ export default function TokensPage() {
   }
 
   const claudeCmd = createdToken
-    ? `claude mcp add --transport http twiggy-genie "${DEFAULT_MCP_URL}" --header "Authorization: Bearer ${createdToken.token}"`
+    ? `claude mcp add --transport http twiggy-genie "${mcpUrl}" --header "Authorization: Bearer ${createdToken.token}"`
     : "";
 
   const cursorJson = createdToken
@@ -168,7 +182,7 @@ export default function TokensPage() {
           mcpServers: {
             "twiggy-genie": {
               type: "http",
-              url: DEFAULT_MCP_URL,
+              url: mcpUrl,
               headers: {
                 Authorization: `Bearer ${createdToken.token}`,
               },
@@ -190,7 +204,7 @@ export default function TokensPage() {
         <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.92rem" }}>
           Generate revocable bearer tokens for your account to connect <strong>MCP Inspector</strong>,{" "}
           <strong>Claude Code</strong>, <strong>Cursor</strong>, or any API client directly to{" "}
-          <code>{DEFAULT_MCP_URL}</code>. Revoking a token blocks it immediately across both REST API and MCP.
+          <code>{mcpUrl}</code>. Revoking a token blocks it immediately across both REST API and MCP.
         </p>
       </div>
 

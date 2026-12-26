@@ -1,0 +1,56 @@
+import type { Express } from "express";
+import { loadMcpEnv } from "./env.js";
+import { createMcpApp } from "./app.js";
+
+function deriveVercelOrigin(): string | null {
+  const host =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    "";
+  const clean = host.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  return clean ? `https://${clean}` : null;
+}
+
+function buildAllowedOrigins(configured: string[]): string[] {
+  const set = new Set([
+    ...configured,
+    "http://localhost:6274",
+    "http://127.0.0.1:6274",
+  ]);
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    set.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`);
+  }
+  if (process.env.VERCEL_URL) {
+    set.add(`https://${process.env.VERCEL_URL.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`);
+  }
+  return [...set];
+}
+
+let cachedApp: Express | null = null;
+
+/**
+ * Returns a singleton stateless Streamable HTTP MCP Express app
+ * configured for serverless execution (e.g., Vercel Functions).
+ */
+export function getServerlessMcpApp(): Express {
+  if (cachedApp) return cachedApp;
+
+  const vercelOrigin = deriveVercelOrigin();
+  const rawEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...(vercelOrigin && !process.env.API_BASE_URL ? { API_BASE_URL: vercelOrigin } : {}),
+    ...(vercelOrigin && !process.env.MCP_BASE_URL ? { MCP_BASE_URL: vercelOrigin } : {}),
+  };
+
+  const env = loadMcpEnv(rawEnv);
+
+  cachedApp = createMcpApp({
+    apiBaseUrl: env.API_BASE_URL,
+    mcpBaseUrl: env.MCP_BASE_URL,
+    jwtSecret: env.JWT_ACCESS_SECRET,
+    allowedOrigins: buildAllowedOrigins(env.MCP_ALLOWED_ORIGINS),
+    apiTimeoutMs: env.MCP_API_TIMEOUT_MS,
+  });
+
+  return cachedApp;
+}

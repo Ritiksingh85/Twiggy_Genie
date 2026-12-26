@@ -220,9 +220,15 @@ export function createOrderRouter(deps: OrderRouterDeps): Router {
     requireScope("orders:read"),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const items = deps.orderRepo.listOrdersByUser
+        const rawItems = deps.orderRepo.listOrdersByUser
           ? await deps.orderRepo.listOrdersByUser(req.auth!.userId, 25)
           : [];
+        const items =
+          deps.enableDemoOrderProgression && deps.simulator
+            ? await Promise.all(
+                rawItems.map((order) => deps.simulator!.advanceOrderIfDue(order, currentDate())),
+              )
+            : rawItems;
         res.status(200).json({ items });
       } catch (err) {
         next(err);
@@ -241,10 +247,14 @@ export function createOrderRouter(deps: OrderRouterDeps): Router {
         if (!idCheck.success) {
           throw new AppError(ERROR_CODES.NOT_FOUND, 404, "Order not found.");
         }
-        const order = await deps.orderRepo.getOrderById(req.auth!.userId, idCheck.data);
-        if (!order) {
+        const found = await deps.orderRepo.getOrderById(req.auth!.userId, idCheck.data);
+        if (!found) {
           throw new AppError(ERROR_CODES.NOT_FOUND, 404, "Order not found.");
         }
+        const order =
+          deps.enableDemoOrderProgression && deps.simulator
+            ? await deps.simulator.advanceOrderIfDue(found, currentDate())
+            : found;
         res.status(200).json(order);
       } catch (err) {
         next(err);
