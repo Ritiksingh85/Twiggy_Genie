@@ -12,12 +12,14 @@ Twiggy Genie is a full-stack, security-hardened AI food-ordering platform built 
 
 Whether a user orders through the web catalog, speaks to Genie by voice, or connects an external MCP client (MCP Inspector, Claude Code, Cursor, Windsurf), **every single commerce rule and safety guardrail is enforced deterministically in backend code**.
 
-### Deployment Status (Honest)
-- **Local Services:** Implemented, built, and verified end-to-end against live **Neon PostgreSQL** (120 restaurants, 3,000 dishes, 40 intents).
-- **Public Cloud Deployment:** Containerfiles ([Dockerfile.api](./Dockerfile.api), [Dockerfile.mcp](./Dockerfile.mcp)), Render Blueprint ([render.yaml](./render.yaml)), and CI ([.github/workflows/ci.yml](./.github/workflows/ci.yml)) are ready. **Public HTTPS URLs are not yet deployed** — complete the Render + Vercel steps in [Section 17](#17-deployment-details) and update the URLs below:
-  - Web App: `http://localhost:3000` *(pending public Vercel URL)*
-  - Commerce API: `http://localhost:4000` *(pending public Render URL)*
-  - Remote MCP Endpoint: `http://localhost:4001/mcp` *(pending public Render HTTPS URL)*
+### Deployment Status & Live URLs
+- **Deployed Live on Vercel + Neon PostgreSQL!** (All-in-one single URL serving Web App, Commerce API, and Stateless Streamable HTTP MCP Server.)
+  - **Web App:** https://twiggygenie-eight-wheat.vercel.app
+  - **Commerce API:** https://twiggygenie-eight-wheat.vercel.app/api
+  - **Health (API + DB):** https://twiggygenie-eight-wheat.vercel.app/health/ready
+  - **Health (MCP):** https://twiggygenie-eight-wheat.vercel.app/health/live
+  - **Remote MCP Endpoint:** `https://twiggygenie-eight-wheat.vercel.app/mcp`
+  - **Eval Token Contract:** `POST https://twiggygenie-eight-wheat.vercel.app/api/eval/token`
 
 ---
 

@@ -33,6 +33,11 @@ function buildOrigins(configured: string[]): string[] {
 
 let cachedApp: Express | null = null;
 
+function isLocalOrEmpty(val: string | undefined): boolean {
+  if (!val || !val.trim()) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(val.trim());
+}
+
 /**
  * Returns a singleton Express app instance configured for serverless execution
  * (e.g., Vercel Functions). No `app.listen()` or background `setInterval()` timers:
@@ -45,7 +50,9 @@ export function getServerlessApiApp(): Express {
   const vercelOrigin = deriveVercelOrigin();
   const rawEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    ...(vercelOrigin && !process.env.MCP_BASE_URL ? { MCP_BASE_URL: vercelOrigin } : {}),
+    ...(vercelOrigin && isLocalOrEmpty(process.env.MCP_BASE_URL)
+      ? { MCP_BASE_URL: vercelOrigin }
+      : {}),
   };
 
   const env = loadApiEnv(rawEnv);

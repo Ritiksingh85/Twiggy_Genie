@@ -28,6 +28,11 @@ function buildAllowedOrigins(configured: string[]): string[] {
 
 let cachedApp: Express | null = null;
 
+function isLocalOrEmpty(val: string | undefined): boolean {
+  if (!val || !val.trim()) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(val.trim());
+}
+
 /**
  * Returns a singleton stateless Streamable HTTP MCP Express app
  * configured for serverless execution (e.g., Vercel Functions).
@@ -38,8 +43,12 @@ export function getServerlessMcpApp(): Express {
   const vercelOrigin = deriveVercelOrigin();
   const rawEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    ...(vercelOrigin && !process.env.API_BASE_URL ? { API_BASE_URL: vercelOrigin } : {}),
-    ...(vercelOrigin && !process.env.MCP_BASE_URL ? { MCP_BASE_URL: vercelOrigin } : {}),
+    ...(vercelOrigin && isLocalOrEmpty(process.env.API_BASE_URL)
+      ? { API_BASE_URL: vercelOrigin }
+      : {}),
+    ...(vercelOrigin && isLocalOrEmpty(process.env.MCP_BASE_URL)
+      ? { MCP_BASE_URL: vercelOrigin }
+      : {}),
   };
 
   const env = loadMcpEnv(rawEnv);
