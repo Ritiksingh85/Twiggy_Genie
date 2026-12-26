@@ -248,6 +248,20 @@ export function createApp(options: CreateAppOptions): express.Express {
       return;
     }
 
+    const safeErr = err as { name?: unknown; code?: unknown; message?: unknown } | null;
+    console.error(
+      JSON.stringify({
+        event: "unhandled_api_error",
+        correlationId: res.locals.correlationId,
+        errorName: typeof safeErr?.name === "string" ? safeErr.name : "UnknownError",
+        errorCode: typeof safeErr?.code === "string" ? safeErr.code : undefined,
+        message:
+          typeof safeErr?.message === "string"
+            ? safeErr.message.slice(0, 300)
+            : "Unknown internal error",
+      }),
+    );
+
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,

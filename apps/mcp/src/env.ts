@@ -19,7 +19,7 @@ export const McpEnvSchema = z.object({
         .map((s) => s.trim())
         .filter(Boolean),
     ),
-  MCP_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
+  MCP_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(55_000).default(25_000),
 });
 
 export type McpEnv = z.infer<typeof McpEnvSchema>;
