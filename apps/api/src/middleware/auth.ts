@@ -1,6 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { AppError, ERROR_CODES, type Scope } from "@twiggy/shared";
-import type { AuthRepository } from "../auth/repository.js";
+import type { AuthRepository, UserWithProfile } from "../auth/repository.js";
 import {
   hashToken,
   verifyBearerToken,
@@ -19,6 +19,7 @@ declare global {
   namespace Express {
     interface Request {
       auth?: AuthenticatedContext;
+      account?: UserWithProfile;
     }
   }
 }
@@ -51,7 +52,10 @@ export function createRequireAuth(deps: {
       const claims = verifyBearerToken(rawToken, deps.jwtSecret, nowMs);
       const tokenHash = hashToken(rawToken);
 
-      const storedToken = await deps.authRepo.findAccessTokenByHash(tokenHash);
+      const [storedToken, account] = await Promise.all([
+        deps.authRepo.findAccessTokenByHash(tokenHash),
+        deps.authRepo.findUserById(claims.sub),
+      ]);
       if (!storedToken) {
         throw new AppError(ERROR_CODES.INVALID_TOKEN, 401, "Token is not recognized.");
       }
@@ -65,7 +69,6 @@ export function createRequireAuth(deps: {
         throw new AppError(ERROR_CODES.TOKEN_EXPIRED, 401, "Token has expired.");
       }
 
-      const account = await deps.authRepo.findUserById(claims.sub);
       if (!account || !account.user.isActive) {
         throw new AppError(ERROR_CODES.UNAUTHORIZED, 401, "Account not found or inactive.");
       }
@@ -77,6 +80,7 @@ export function createRequireAuth(deps: {
         tokenType: claims.typ,
         tokenHash,
       };
+      req.account = account;
 
       // Best-effort last-used timestamp update
       void deps.authRepo.touchAccessToken(storedToken.id).catch(() => { });

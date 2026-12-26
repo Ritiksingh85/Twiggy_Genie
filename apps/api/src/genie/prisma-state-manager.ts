@@ -141,14 +141,6 @@ export class PrismaConversationStateManager implements ConversationStateManager 
   }
 
   async saveSession(state: GenieConversationState): Promise<void> {
-    const existing = await this.prisma.chatSession.findUnique({
-      where: { id: state.sessionId },
-      select: { userId: true },
-    });
-    if (existing && existing.userId !== state.userId) {
-      throw new Error("SESSION_OWNERSHIP_VIOLATION");
-    }
-
     const trimmedMessages = state.messages.slice(-MAX_MESSAGES_PER_SESSION);
     const metaPayload: PersistedStateMeta = {
       pendingConfirmation: state.pendingConfirmation,
@@ -158,17 +150,24 @@ export class PrismaConversationStateManager implements ConversationStateManager 
     };
 
     await this.prisma.$transaction(async (tx) => {
-      if (!existing) {
+      const updated = await tx.chatSession.updateMany({
+        where: { id: state.sessionId, userId: state.userId },
+        data: { updatedAt: new Date(state.updatedAt) },
+      });
+
+      if (updated.count === 0) {
+        const existing = await tx.chatSession.findUnique({
+          where: { id: state.sessionId },
+          select: { userId: true },
+        });
+        if (existing && existing.userId !== state.userId) {
+          throw new Error("SESSION_OWNERSHIP_VIOLATION");
+        }
         await tx.chatSession.create({
           data: {
             id: state.sessionId,
             userId: state.userId,
           },
-        });
-      } else {
-        await tx.chatSession.update({
-          where: { id: state.sessionId },
-          data: { updatedAt: new Date(state.updatedAt) },
         });
       }
 

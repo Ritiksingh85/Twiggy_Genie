@@ -91,26 +91,41 @@ export class GeminiLlmProvider implements LlmProvider {
       .join("\n");
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": this.apiKey,
+    const bodyJson = JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: `${params.systemPrompt}\n\n${profileContext}` }],
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: `${params.systemPrompt}\n\n${profileContext}` }],
-        },
-        contents: entry.history,
-        tools: [{ functionDeclarations: declarations }],
-        generationConfig: { temperature: 0.1 },
-      }),
+      contents: entry.history,
+      tools: [{ functionDeclarations: declarations }],
+      generationConfig: { temperature: 0.1 },
     });
 
-    if (!res.ok) {
-      const errText = await res.text();
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body: bodyJson,
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (
+        res.ok ||
+        attempt === 1 ||
+        ![429, 502, 503, 504].includes(res.status)
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+
+    if (!res || !res.ok) {
+      const status = res?.status ?? 0;
+      const errText = res ? await res.text() : "No response";
       throw new Error(
-        `Gemini API HTTP ${res.status}: ${errText.replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]").slice(0, 400)}`,
+        `Gemini API HTTP ${status}: ${errText.replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]").slice(0, 400)}`,
       );
     }
 

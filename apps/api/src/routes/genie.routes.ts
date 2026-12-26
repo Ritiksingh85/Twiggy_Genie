@@ -46,7 +46,7 @@ export function createGenieRouter(deps: GenieRouterDeps): Router {
         }
 
         const userId = req.auth!.userId;
-        const account = await deps.authRepo.findUserById(userId);
+        const account = req.account ?? (await deps.authRepo.findUserById(userId));
         if (!account) {
           throw new AppError(ERROR_CODES.NOT_FOUND, 404, "User profile not found.");
         }
@@ -97,7 +97,7 @@ export function createGenieRouter(deps: GenieRouterDeps): Router {
         }
 
         const userId = req.auth!.userId;
-        const account = await deps.authRepo.findUserById(userId);
+        const account = req.account ?? (await deps.authRepo.findUserById(userId));
         if (!account) {
           throw new AppError(ERROR_CODES.NOT_FOUND, 404, "User profile not found.");
         }
@@ -151,10 +151,23 @@ export function createGenieRouter(deps: GenieRouterDeps): Router {
           sendEvent("complete", response);
           res.end();
         } catch (err) {
-          const code =
-            err instanceof Error && err.message === "SESSION_NOT_FOUND"
-              ? ERROR_CODES.NOT_FOUND
-              : ERROR_CODES.INTERNAL_ERROR;
+          const isNotFound = err instanceof Error && err.message === "SESSION_NOT_FOUND";
+          if (!isNotFound) {
+            const safeErr = err as { name?: unknown; code?: unknown; message?: unknown } | null;
+            console.error(
+              JSON.stringify({
+                event: "unhandled_genie_stream_error",
+                correlationId: res.locals.correlationId,
+                errorName: typeof safeErr?.name === "string" ? safeErr.name : "UnknownError",
+                errorCode: typeof safeErr?.code === "string" ? safeErr.code : undefined,
+                message:
+                  typeof safeErr?.message === "string"
+                    ? safeErr.message.slice(0, 300)
+                    : "Unknown internal error",
+              }),
+            );
+          }
+          const code = isNotFound ? ERROR_CODES.NOT_FOUND : ERROR_CODES.INTERNAL_ERROR;
           const message =
             code === ERROR_CODES.NOT_FOUND
               ? "Conversation session not found."

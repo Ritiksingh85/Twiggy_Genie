@@ -35,7 +35,7 @@ ORDER TRACKING & CANCELLATION RULES:
 - If cancel_order returns ORDER_NOT_CANCELLABLE, clearly explain why based on the order's current status.
 
 TOOL EFFICIENCY RULES:
-- Call search_restaurants ONCE with city, openOnly=true, and q (which matches restaurant names, cuisines, AND eligible dish names such as "chicken biryani" or "paneer biryani"). Do NOT repeat search_restaurants with minor query variations unless zero results were returned.
+- Call search_restaurants ONCE with city, openOnly=true, and q (omit q if the user only asked by diet/spice/budget such as "something vegetarian and spicy under 300"). Do NOT call search_restaurants twice in the same turn unless the first call returned zero items.
 - Once you have a restaurantId, call get_menu with relevant filters (q, maxPrice, minSpiceLevel, maxEtaMinutes, sort="price_asc" when budget is tight) so you find a compliant dish in one call.
 - You do NOT need to call view_cart right after add_to_cart because add_to_cart already returns the updated cart and pricing.
 `.trim();
