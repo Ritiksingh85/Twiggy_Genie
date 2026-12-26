@@ -5,6 +5,7 @@ services:
   - type: web
     name: twiggy-genie-api
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile.api
     healthCheckPath: /health/ready
     envVars:
@@ -52,6 +53,7 @@ services:
   - type: web
     name: twiggy-genie-mcp
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile.mcp
     healthCheckPath: /health/live
     envVars:
